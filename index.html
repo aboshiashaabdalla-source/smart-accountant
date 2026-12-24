@@ -73,6 +73,8 @@ pre.en{direction:ltr;text-align:left}
 <div class="ui" id="top"><button id="style">🎨 غيّر الشكل</button><span id="clock"></span><button id="edit">🔢 الأرقام</button><button id="say">📝 كلامي</button></div>
 <div class="ui" id="nav"><button id="prev">→ السابق</button><button id="num"></button><button id="next">التالي ←</button></div>
 <div id="sheet" hidden></div>
+<style>#tip{position:fixed;z-index:5;left:10px;right:10px;bottom:calc(66px + env(safe-area-inset-bottom));background:var(--bg);border:2px solid var(--acc);border-radius:20px;padding:16px 18px;text-align:center;box-shadow:0 10px 40px #0008}#tip[hidden]{display:none}#tip h2{font-size:22px;color:var(--acc)}#tip p{margin:6px 0 10px}</style>
+<div id="tip" hidden><h2></h2><p></p><button class="btn" id="tipx">تمام</button></div>
 <style>#calc{position:fixed;z-index:5;inset:0;overflow:auto;background:var(--bg);padding:calc(16px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom))}#calc[hidden]{display:none}#calc>div{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:10px}
 #calc label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px}#calc input{width:45%;font:inherit;font-weight:800;font-size:18px;text-align:center;padding:9px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}#res{text-align:center;font-size:18px;line-height:2}</style>
 <div id="calc" hidden><div><h2>أرقام المحل</h2><div id="fields" style="display:contents"></div><div class="card" id="res"></div><button class="btn" id="done">✅ طبّق على العرض</button><button id="reset" style="background:none;border:0;padding:10px;text-decoration:underline">رجّع أرقام المثال</button></div></div>
@@ -91,7 +93,7 @@ const t=(x)=>`<span class="tag">${x}</span>`, c=(x)=>`<div class="card">${x}</di
 const tb=r=>`<div class="card"><table>${r.map(([a,b,k])=>`<tr class="${k||''}"><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>`;
 const bar=(l,v,col)=>`<div class="bar">${l}: <b>${v.toLocaleString('en')}</b><span style="--w:${v/1200}%;min-width:4px;background:var(--${col})"></span></div>`;
 const S=[
-[0,t('مشروع التخرج')+`<div id="cover">${art.phone}</div><h1>المحاسب الذكي</h1><h2 class="acc" dir="ltr">Smart Accountant Plugin</h2><p>تقديم: عبدالله ابوشعيشع</p><label class="tag" style="cursor:pointer">📷 أضف صورة الغلاف<input type="file" accept="image/*" id="file" hidden></label>`],
+[0,t('مشروع التخرج')+`<div id="cover">${art.phone}</div><h1>المحاسب الذكي</h1><h2 class="acc" dir="ltr">Smart Accountant Plugin</h2><p>تقديم: عبدالله ابوشعيشع</p>`],
 [0,t('سؤال')+art.shop+`<p>لو صاحب محل باع النهاردة بضاعة بـ</p><div class="big" data-count="120000">0</div><h2>جنيه في الشهر… ده معناه إنه<br><span class="acc">كسبان</span> ولا <span class="red">خسران؟</span></h2>`],
 [0,t('المشكلة')+`<h2>محلات بتقفل وهي <span class="red">بتبيع كويس!</span></h2><div class="two">${c('📥<br>بيحسبوا<br><b>"اللي دخل الدرج"</b>')}${c('📤<br>ومش بيحسبوا<br><b class="red">"اللي طلع من الدرج"</b>')}</div>`+c('صاحب المشروع الصغير معندهوش وقت ولا ميزانية يعيّن محاسب متفرغ، ولا بيعرف يعمل قوائم دخل على إكسل.')],
 [0,t('الحل')+art.phone+`<h2>المحاسب الذكي</h2>`+c('📩 مصاريف ومبيعات الشهر من <b>رسالة واحدة</b> على الواتساب أو الفون')+c('📊 <b>تقرير مالي كامل</b>')+c('🚨 <b class="red">إنذارات حمراء</b> قبل ما الفلوس تخلص')],
@@ -164,9 +166,58 @@ $('#reset').onclick=()=>{D={...DEF};save();fields()};
 deck.addEventListener('click',e=>{if(e.target.closest('.open'))openCalc();if(e.target.id==='reveal'){const n=calc().net;$('#secret').innerHTML=`<div class="big ${n<=1000?'red':''}" style="animation:boom .9s"><bdi>${f(n)}</bdi></div><h2>${n===1000?'واحد… ألف… جنيه… <span class="red">بس!</span>':n<0?'<span class="red">خسارة!</span>':'جنيه صافي ربح'}</h2>`}});
 render();
 document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.parentNode.querySelector('pre').textContent).then(()=>b.textContent='✅ اتنسخ',()=>b.textContent='اضغط مطولاً على النص وانسخه'));
-const setImg=u=>$('#cover').innerHTML=`<img class="coverimg" alt="صورة الغلاف" src="${u}">`;
-$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader;r.onload=()=>{setImg(r.result);try{localStorage.setItem('sa-img',r.result)}catch(x){}};r.readAsDataURL(f)};
-try{const u=localStorage.getItem('sa-img');if(u)setImg(u)}catch(e){}
+const E=[
+[/دخل الدرج.*طلع|^📥/,'اللي دخل الدرج','كل الفلوس اللي اتقبضت من البيع. دي اسمها الإيراد، ومش معناها إنها مكسب.'],
+[/^📤/,'اللي طلع من الدرج','كل اللي اتدفع: بضاعة وإيجار ومرتبات وإعلانات وكهرباء. من غيره مش هتعرف إنت كسبان ولا لأ.'],
+[/معندهوش وقت/,'المشكلة','صاحب المشروع الصغير مشغول بالبيع، والمحاسب المتفرغ تكلفته عليه، فالحسابات بتتأجل لحد ما الفلوس تخلص.'],
+[/رسالة واحدة على|📩/,'رسالة واحدة','تكتب المبيعات والمصاريف زي ما هي، من غير ترتيب ولا جداول.'],
+[/^📊/,'التقرير المالي','قائمة دخل مبسطة: الإيرادات، التكلفة المباشرة، مجمل الربح، المصاريف التشغيلية، وصافي الربح.'],
+[/^🚨/,'الإنذارات الحمراء','تنبيه لأي مصروف أعلى من الطبيعي أو خطر على السيولة.'],
+[/الصاحب الأمين/,'فكرة التشبيه','زي ما الطفل محتاج حد يقوله مصروفه راح فين، صاحب المحل محتاج نفس الشيء آخر الشهر.'],
+[/المورد/,'المورد','فلوس البضاعة اللي اشتريتها. دي تكلفة مباشرة (COGS).'],
+[/^🏠/,'الإيجار','مصروف تشغيلي ثابت، بيتدفع سواء بعت كتير أو قليل.'],
+[/^👥/,'الموظفين','المرتبات، ودي من المصاريف التشغيلية.'],
+[/^📣$|^📣الإعلانات/,'الإعلانات','مصروف تسويق، والمهم تعرف هو جاب زباين قد إيه.'],
+[/يفرّق كل جنيه/,'التصنيف','كل مصروف بيتحط في نوعه: تكلفة بضاعة، مصروف ثابت، أو تسويق.'],
+[/التعليمات المحاسبية/,'التعليمات (Instructions)','القواعد اللي البلجن ماشي عليها. P&L يعني قائمة الأرباح والخسائر، والمدين والدائن هما طرفين القيد المحاسبي.'],
+[/دليل التصنيف/,'الملف المرجعي','بيعرّف الفرق بين COGS (تكلفة البضاعة المباعة) والمصاريف التشغيلية، وفيه حدود الإنذار.'],
+[/قيد الأمانة/,'الأمانة المهنية','البلجن بيساعدك تفهم وضعك، لكن الضرايب والمراجعة الرسمية مع محاسب قانوني معتمد.'],
+[/^1️⃣/,'الخطوة الأولى','تعمل Plugin مرة واحدة وتحط فيه التعليمات والملف المرجعي.'],
+[/^2️⃣/,'الخطوة التانية','تسجل كل بيعة أو مصروف أول بأول في أي نوتة.'],
+[/^3️⃣/,'الخطوة التالتة','تبعت اللي كتبته كله في رسالة واحدة.'],
+[/^4️⃣/,'الخطوة الرابعة','تستلم التقرير وتقرأ صافي الربح والتنبيهات وخطة الشهر الجاي.'],
+[/أولاً/,'عائد الإعلانات','قارن اللي صرفته على الإعلانات بالمبيعات اللي جت بسببها.'],
+[/ثانياً/,'متوسط الفاتورة','يعني الزبون الواحد بيدفع كام في المرة. لما يزيد، المبيعات بتزيد بنفس عدد الزباين.'],
+[/ثالثاً/,'مجمل الربح %','مجمل الربح مقسوم على المبيعات. بيبين سعر البيع سايب لك قد إيه بعد تمن البضاعة.'],
+[/غلاف المشروع/,'S.C.E.N.E.S','طريقة لكتابة برومبت الصورة: الشخص، التكوين، الإحساس، الإضاءة، المكان، والأسلوب.'],
+[/هامش الربح|الهامش/,'هامش الربح','صافي الربح مقسوم على المبيعات. يعني من كل 100 جنيه بيع فاضلك كام.'],
+[/إيجار \+/,'مجموع المصاريف التشغيلية','الإيجار + المرتبات + الإعلانات + الكهرباء والنثريات.'],
+[/المرتجعات \d|المرتجعات:|^المرتجعات/,'المرتجعات','بضاعة رجعت من الزباين، وبتتخصم من المبيعات. لو عدّت 10% يبقى فيه مشكلة.'],
+[/أكلت|مفيش مجمل|^\d+%$/,'نسبة المصاريف من مجمل الربح','المصاريف التشغيلية مقسومة على مجمل الربح. الحد اللي حاطينه 75%.'],
+[/قبل.*يوم|⏳/,'قبل المحاسب الذكي','تجميع وتصنيف ومراجعة وكتابة تقرير بالإيد.'],
+[/⚡/,'بعد المحاسب الذكي','نفس الشغل من رسالة واحدة. ويفضل تراجع المجاميع قبل ما تاخد قرار.'],
+[/تقفيل حسابات/,'تقفيل الشهر','تجمع كل حركة حصلت في الشهر وتطلع منها المكسب أو الخسارة.'],
+[/هل يغني/,'المحاسب القانوني','البلجن للمتابعة والفهم، والإقرارات والتدقيق شغل المحاسب القانوني.'],
+[/قوائم مالية حقيقية/,'بيانات الشركة','كل ما تضيف ملفات أكتر (موازنة، سياسات، أسعار صرف) المقارنة تبقى أدق.'],
+[/مجمل الربح:|^مجمل الربح/,'مجمل الربح','المبيعات ناقص تكلفة البضاعة المباعة.'],
+[/تكلفة البضاعة/,'تكلفة البضاعة المباعة','تمن شرا البضاعة اللي اتباعت (COGS).'],
+[/المصاريف التشغيلية/,'المصاريف التشغيلية','مصاريف تشغيل المحل: إيجار، مرتبات، كهرباء، إعلانات، صيانة.'],
+[/صافي الربح/,'صافي الربح','اللي فاضل فعلاً بعد تكلفة البضاعة وكل المصاريف.'],
+[/المبيعات/,'المبيعات','إجمالي اللي اتباع في الشهر قبل خصم أي حاجة.'],
+[/إيجار/,'الإيجار','مصروف ثابت كل شهر.'],
+[/مرتبات/,'المرتبات','أجور العاملين في المحل.'],
+[/إعلانات/,'الإعلانات','تكلفة التسويق على السوشيال ميديا.'],
+[/كهرباء/,'الكهرباء والنثريات','المصاريف الصغيرة المتكررة، ولو ما اتسجلتش بتضيّع جزء من الربح.']];
+const TAP='.card,tr,.bar,.big,.gauge';
+document.head.insertAdjacentHTML('beforeend','<style>.s .card:not(:has(pre,table,.bar)),.s tr,.s .bar,.s .big,.s .gauge{cursor:pointer}.s .card:not(:has(pre,table,.bar)):after{content:"ⓘ اضغط للشرح";display:block;font-size:11px;color:var(--mute);text-align:left}.s .card:active,.s tr:active,.s .bar:active{opacity:.6}</style>');
+const find=el=>{if(el.matches('.big')&&el.closest('.in').querySelector('[data-count]'))return E.find(x=>x[1]==='المبيعات');
+if(el.matches('.big')&&el.closest('#secret'))return E.find(x=>x[1]==='صافي الربح');
+if(el.matches('.big,.gauge'))return el.closest('.two')?find(el.closest('.card')):E.find(x=>x[1]==='نسبة المصاريف من مجمل الربح');
+const q=el.textContent.trim();return E.find(x=>x[0].test(q))};
+const tip=$('#tip');
+deck.addEventListener('click',e=>{const el=e.target.closest(TAP);if(!el||el.querySelector('pre,table,.bar')){tip.hidden=true;return}const x=find(el);if(!x)return;$('#sheet').hidden=true;tip.querySelector('h2').textContent=x[1];tip.querySelector('p').textContent=x[2];tip.hidden=false});
+$('#tipx').onclick=()=>tip.hidden=true;
+new MutationObserver(()=>tip.hidden=true).observe($('#num'),{childList:true});
 </script>
 <style>@keyframes boom{from{transform:scale(3);opacity:0}}</style>
 <script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')</script></body></html>
